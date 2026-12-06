@@ -3,6 +3,9 @@ import cors from 'cors';
 import { config } from './config.js';
 import pool from './db/pool.js';
 import { notFoundHandler, errorHandler } from './errors.js';
+import { forecastRange, ukDayStart } from './energy/ukTime.js';
+import { getSlots } from './energy/carbonClient.js';
+import { aggregateByDay } from './energy/mix.js';
 
 interface ChargerRow {
     id: number;
@@ -36,6 +39,19 @@ app.get("/api/chargers", async (_req, res) => {
     }));
 
     res.json(chargers);
+});
+
+app.get("/api/energy/mix", async (_req, res, next) => {
+    try {
+        const { from, to } = forecastRange();
+        const slots = await getSlots(from, to);
+        const dayStarts = [ukDayStart(0), ukDayStart(1), ukDayStart(2)];
+
+        const payload = aggregateByDay(slots, dayStarts);
+        res.json(payload);
+    } catch (err) {
+        next(err);
+    }
 });
 
 app.use(notFoundHandler);
