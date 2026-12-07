@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import type { BestWindowResponse, EnergyMixResponse, Charger, CalendarBooking, UserReservation, CreateReservationInput, Reservation } from "./types";
 
@@ -14,6 +14,7 @@ export function useBestWindow(hours: number) {
         queryKey: ['window', hours],
         queryFn: () => apiFetch<BestWindowResponse>(`/api/energy/best-window?hours=${hours}`),
         enabled: hours >= 1 && hours <= 6,
+        placeholderData: keepPreviousData
     });
 }
 
