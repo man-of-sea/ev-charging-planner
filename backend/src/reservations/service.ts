@@ -1,7 +1,14 @@
 import { DateTime } from "luxon"
 import { AppError } from "../errors.js"
 import * as repo from "./repo.js"
-import { create } from "node:domain"
+
+export interface ChargerDto {
+    id: number,
+    code: string,
+    name: string,
+    location: string,
+    powerKw: number
+}
 
 export interface CalendarBooking {
     start: string,
@@ -13,6 +20,13 @@ export interface UserReservationDto {
     id: string,
     chargerId: number,
     chargerName: string,
+    start: string,
+    end: string
+}
+
+export interface ReservationDto {
+    id: string,
+    chargerId: number,
     start: string,
     end: string
 }
@@ -41,7 +55,7 @@ export function computeReservationWindow(
     hours: number,
     now: DateTime = DateTime.utc()
 ): { start: DateTime, end: DateTime } {
-    const start = DateTime.fromISO(startISO, { setZone: true }).toUTC();
+    const start = DateTime.fromISO(startIso, { setZone: true }).toUTC();
     if (!start.isValid) {
         throw new AppError(400, "VALIDATION_ERROR", "Invalid start timestamp");
     }
@@ -81,7 +95,18 @@ export function computeReservationWindow(
     };
 }
 
-export async function getChargetBookings(
+export async function listChargers(): Promise<ChargerDto[]> {
+    const rows = await repo.findAllChargers();
+    return rows.map((row) => ({
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        location: row.location,
+        powerKw: row.power_kw
+    }));
+}
+
+export async function getChargerBookings(
     chargerId: number,
     userId: string | null,
     fromIso: string,
@@ -164,7 +189,6 @@ export async function createReservation(
             chargerId: created.charger_id,
             start: toUtcIso(created.start_at),
             end: toUtcIso(created.end_at),
-            status: created.status
         };
     } catch (err) {
         if (isPgErrorWithCode(err, "23P01")) {

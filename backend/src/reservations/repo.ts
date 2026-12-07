@@ -1,5 +1,13 @@
 import pool from "../db/pool.js"
 
+export interface ChargerRow {
+    id: number,
+    code: string,
+    name: string,
+    location: string,
+    power_kw: number 
+}
+
 export interface CalendarBookingRow {
     start_at: Date;
     end_at: Date;
@@ -30,6 +38,16 @@ export interface UserReservationRow {
 export interface CancelCheckRow {
     status: string;
     end_at: Date;
+}
+
+export async function findAllChargers() : Promise<ChargerRow[]> {
+    const { rows } = await pool.query<ChargerRow>(
+        `SELECT id, code, name, location, power_kw
+         FROM chargers 
+         ORDER BY id ASC
+        ` 
+    );
+    return rows;
 }
 
 export async function chargerExists(chargerId: number) : Promise<boolean> {
@@ -67,7 +85,7 @@ export async function findOverlappingActive(
 ): Promise<ConflictRow[]> {
     const { rows } = await pool.query<ConflictRow>(
         `SELECT  lower(period) AS start_at,
-                 upper(period) AS end_at,
+                 upper(period) AS end_at
         FROM     reservations
         WHERE    charger_id = $1
                  AND status = 'active'
@@ -84,7 +102,7 @@ export async function insertReservation(
     startIso: string,
     endIso: string
 ): Promise<ReservationRow> {
-    const { rows } = await pool.query(
+    const { rows } = await pool.query<ReservationRow>(
         `INSERT INTO reservations (charger_id, user_id, period)
         VALUES ($1, $2, tstzrange($3, $4, '[)'))
         RETURNING   id,
@@ -105,16 +123,16 @@ export async function insertReservation(
 export async function findActiveByUser(
     userId: string
 ): Promise<UserReservationRow[]> {
-    const { rows } = await pool.query(
+    const { rows } = await pool.query<UserReservationRow>(
         `SELECT r.id,
                 r.charger_id,
                 c.name AS charger_name,
                 lower(r.period) AS start_at,
-                upper(r.period) AS end_at,
+                upper(r.period) AS end_at
         FROM    reservations r
         JOIN    chargers c ON c.id = r.charger_id
         WHERE   r.user_id = $1
-            AND r.status = 'active
+            AND r.status = 'active'
         ORDER BY start_at ASC`,
         [userId]
     );
@@ -124,12 +142,12 @@ export async function findActiveByUser(
 export async function findReservationForCancel(
     reservationId: string,
     userId: string 
-): Promise<CancelCheckRow | null> {
+) : Promise<CancelCheckRow | null> {
     const { rows } = await pool.query<CancelCheckRow>(
         `SELECT status, upper(period) AS end_at
         FROM    reservations
         WHERE   id = $1
-            AND userId = $2`,
+            AND user_id = $2`,
         [reservationId, userId]
     );
     return rows[0] ?? null;
@@ -137,9 +155,9 @@ export async function findReservationForCancel(
 
 export async function markReservationCancelled(
     reservationId: string
-): Promise<void> {
+) : Promise<void> {
     await pool.query(
-        "UPDATE reservations SET status == `cancelled` WHERE id = $1",
+        "UPDATE reservations SET status = 'cancelled' WHERE id = $1",
         [reservationId]
     );
 }
