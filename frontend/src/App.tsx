@@ -1,6 +1,7 @@
 import { NavLink, Route, Routes } from 'react-router'
 import { MixPage } from './features/mix/MixPage';
 import { WindowPage } from './features/window/WindowPage';
+import { ReservationsPage } from './features/reservations/ReservationPage';
 
 export default function App() {
   return (
@@ -16,7 +17,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<MixPage />} />
         <Route path="/window" element={<WindowPage />} />
-        <Route path="/reservations" element={<p>Coming Soon!</p>} />
+        <Route path="/reservations" element={<ReservationsPage />} />
       </Routes>
     </div>
   );

@@ -1,6 +1,6 @@
 import { DateTime } from "luxon"
 
-const UK_ZONE = 'Europe/London';
+export const UK_ZONE = 'Europe/London';
 
 export function formatDayLabel(date: string) : string {
     const dt = DateTime.fromISO(date);
