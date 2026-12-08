@@ -26,7 +26,11 @@ export function MixPage() {
     }
 
     const days = data.days ?? [];
-    const maxCleanPct = Math.max(...days.map((d) => d.cleanPerc ? d.cleanPerc : -1), -1);
+    // A day with only a few forecast hours (e.g. just the windy night) is not
+    // comparable with full days, so it only competes when no day is complete.
+    const completeDays = days.filter((d) => d.complete && d.cleanPerc !== null);
+    const candidates = completeDays.length > 0 ? completeDays : days;
+    const maxCleanPct = Math.max(...candidates.map((d) => d.cleanPerc ?? -1), -1);
 
     const rows = days.map((day) => {
         const label = formatDayLabel(day.date);
@@ -46,7 +50,7 @@ export function MixPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 {days.map((day) => {
-                    const isCleanest = day.cleanPerc === maxCleanPct && maxCleanPct > 0;
+                    const isCleanest = candidates.includes(day) && day.cleanPerc === maxCleanPct && maxCleanPct > 0;
                     const isPartial = !day.complete;
                     const coveredHours = day.slotCount / 2;
                     const totalHours = day.expectedSlotCount / 2
@@ -70,7 +74,7 @@ export function MixPage() {
                             </div>
 
                             <p className="mt-2 text-3xl font-bold text-emerald-700">
-                                {(day.cleanPerc !== null ? `${day.cleanPerc.toFixed(1)}` : "No data yet")}
+                                {(day.cleanPerc !== null ? `${day.cleanPerc.toFixed(1)}%` : "No data yet")}
                             </p>
                             <p className="text-xs text-slate-500">clean energy</p>
 
@@ -90,7 +94,7 @@ export function MixPage() {
                 </h2>
                 <ResponsiveContainer width="100%" height={180}>
                     <BarChart layout="vertical" data={rows} margin={{ left: 16, right: 16 }}>
-                        <XAxis type="number" domain={[0, 100]} unit="%" />
+                        <XAxis type="number" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} unit="%" allowDataOverflow />
                         <YAxis type="category" dataKey="label" width={90}/>
                         <Tooltip 
                             formatter={(value: unknown, name: unknown) => [

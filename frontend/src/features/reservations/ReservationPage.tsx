@@ -2,7 +2,7 @@ import { DateTime } from "luxon";
 import { formatUkDateTime, formatUkTime, UK_ZONE, ukFormToUtcIso, utcIsoToUkForm } from "../../lib/time"
 import { useSearchParams } from "react-router";
 import { useCancelReservation, useChargerBookings, useChargers, useCreateReservation, useReservations } from "../../api/queries";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ApiError } from "../../api/client";
 import FullCalendar from '@fullcalendar/react'
 import classicTheme from '@fullcalendar/react/themes/classic';
@@ -40,7 +40,9 @@ export function ReservationsPage() {
     const createMutation = useCreateReservation();
     const cancelMutation = useCancelReservation();
 
-    const [selectedChargerId, setSelectedChargerId] = useState<number | null>(null);
+    // The charger the user clicked; until they pick one, default to the first charger.
+    const [pickedChargerId, setPickedChargerId] = useState<number | null>(null);
+    const selectedChargerId = pickedChargerId ?? chargersQuery.data?.[0]?.id ?? null;
 
     const [visibleRange, setVisibleRange] = useState<{ from: string, to: string }>(() => {
         const startOfWeek = DateTime.now().setZone(UK_ZONE).startOf('week').toUTC();
@@ -66,12 +68,6 @@ export function ReservationsPage() {
     });
 
     const [formError, setFormError] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (selectedChargerId === null && chargersQuery.data && chargersQuery.data.length > 0) {
-            setSelectedChargerId(chargersQuery.data[0].id);
-        }
-    }, [chargersQuery.data, selectedChargerId]);
 
     const bookingsQuery = useChargerBookings(
         selectedChargerId,
@@ -180,7 +176,8 @@ export function ReservationsPage() {
 
     const sortedReservations = useMemo(() => {
         const list = [...(reservationsQuery.data ?? [])];
-        const nowMs = Date.now();
+        // Split relative to when the list was fetched, so render stays pure.
+        const nowMs = reservationsQuery.dataUpdatedAt;
         const upcoming = list
             .filter((r) => new Date(r.end).getTime() > nowMs)
             .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
@@ -188,7 +185,7 @@ export function ReservationsPage() {
             .filter((r) => new Date(r.end).getTime() <= nowMs)
             .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
         return { upcoming, past };
-    }, [reservationsQuery.data]);
+    }, [reservationsQuery.data, reservationsQuery.dataUpdatedAt]);
 
     return (
         <section className="space-y-8">
@@ -212,7 +209,7 @@ export function ReservationsPage() {
                                 key={charger.id}
                                 type="button"
                                 onClick={() => {
-                                    setSelectedChargerId(charger.id);
+                                    setPickedChargerId(charger.id);
                                     setFormError(null);
                                 }}
                                 className={`rounded-lg border p-3 text-left transition ${
